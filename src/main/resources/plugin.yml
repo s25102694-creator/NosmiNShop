@@ -1,0 +1,11 @@
+name: NosmiNShop
+version: 1.0
+main: ru.nosmiworld.nosminshop.NosmiNShop
+api-version: '1.21'
+depend: [NosmiDonate]
+author: NosmiWorld
+
+commands:
+  nshop:
+    description: Магазин за носмики
+    aliases: [nosmishop, ns]
