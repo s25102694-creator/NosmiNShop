@@ -170,7 +170,7 @@ public class ShopItems {
             ));
             m.addEnchant(Enchantment.EFFICIENCY, 10, true);
             m.addEnchant(Enchantment.UNBREAKING, 10, true);
-            m.addEnchant(Enchantment.LOOT_BONUS_BLOCKS, 3, true);
+            m.addEnchant(Enchantment.FORTUNE, 3, true);
             m.addEnchant(Enchantment.MENDING, 1, true);
             m.getPersistentDataContainer().set(PICK_KEY, PersistentDataType.STRING, "heracles");
             is.setItemMeta(m);
