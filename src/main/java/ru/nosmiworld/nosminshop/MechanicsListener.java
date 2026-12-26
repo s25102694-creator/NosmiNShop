@@ -539,7 +539,7 @@ public class MechanicsListener implements Listener {
             if (target.isValid() && !target.isDead()) {
                 target.setFallDistance(16.0f);
                 target.setVelocity(new Vector(0, -2.6, 0));
-                target.getWorld().playSound(target.getLocation(), Sound.ENTITY_ANVIL_LAND, 0.6f, 1.6f);
+                target.getWorld().playSound(target.getLocation(), Sound.BLOCK_ANVIL_LAND, 0.6f, 1.6f);
             }
         }, 40L);
     }
