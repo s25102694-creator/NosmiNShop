@@ -25,6 +25,7 @@ public class ShopItems {
 
     private static final Pattern HEX = Pattern.compile("&#([A-Fa-f0-9]{6})");
     public static final NamespacedKey ENCHANT_UNBREAKABLE_KEY = new NamespacedKey("nosminshop", "ench_unbreakable");
+    public static final NamespacedKey CUSTOM_BUNDLE_KEY = new NamespacedKey("nosminshop", "custom_bundle_data");
     public static final NamespacedKey ENCHANT_FLY_KEY = new NamespacedKey("nosminshop", "ench_fly_level");
     public static final NamespacedKey SPECIAL_KEY = new NamespacedKey("nosminshop", "special_id");
     public static final NamespacedKey PICK_KEY = new NamespacedKey("nosminshop", "pickaxe_type");
