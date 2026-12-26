@@ -406,5 +406,182 @@ public class MechanicsListener implements Listener {
         }
         cooldowns.put(p.getUniqueId(), now + sec * 1000L);
         return true;
+        // --- НАЛОЖЕНИЕ КАСТОМНЫХ КНИГ В НАКОВАЛЬНЕ (ФИКС ДЛЯ PAPER 1.21.4) ---
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onAnvilPrepare(PrepareAnvilEvent e) {
+        AnvilInventory inv = e.getInventory();
+        ItemStack first = inv.getItem(0);
+        ItemStack second = inv.getItem(1);
+        if (first == null || second == null || second.getType() != Material.ENCHANTED_BOOK || !second.hasItemMeta()) return;
+
+        ItemMeta bookMeta = second.getItemMeta();
+        boolean hasUnb = bookMeta.getPersistentDataContainer().has(ShopItems.ENCHANT_UNBREAKABLE_KEY, PersistentDataType.BYTE);
+        Integer flyLvl = bookMeta.getPersistentDataContainer().get(ShopItems.ENCHANT_FLY_KEY, PersistentDataType.INTEGER);
+
+        if (!hasUnb && flyLvl == null) return;
+
+        String type = first.getType().name();
+        boolean isArmorOrTool = type.endsWith("_HELMET") || type.endsWith("_CHESTPLATE") || type.endsWith("_LEGGINGS")
+                || type.endsWith("_BOOTS") || type.endsWith("_PICKAXE") || type.endsWith("_AXE")
+                || type.endsWith("_SHOVEL") || type.endsWith("_HOE") || type.endsWith("_SWORD")
+                || type.equals("ELYTRA") || type.equals("SHIELD") || type.equals("TRIDENT") || type.equals("MACE");
+        boolean isWeapon = type.endsWith("_SWORD") || type.endsWith("_AXE") || type.equals("MACE") || type.equals("TRIDENT");
+
+        ItemStack result = first.clone();
+        ItemMeta resMeta = result.getItemMeta();
+        if (resMeta == null) return;
+
+        List<String> lore = resMeta.hasLore() && resMeta.getLore() != null ? new ArrayList<>(resMeta.getLore()) : new ArrayList<>();
+
+        if (hasUnb && isArmorOrTool) {
+            if (resMeta.isUnbreakable()) return;
+            resMeta.setUnbreakable(true);
+            lore.add(ShopItems.color("&#FFAA00★ Нерушимость"));
+            resMeta.setLore(lore);
+            result.setItemMeta(resMeta);
+
+            inv.setMaximumRepairCost(100);
+            inv.setRepairCost(5);
+            e.setResult(result);
+            if (e.getView().getPlayer() instanceof Player p) {
+                Bukkit.getScheduler().runTask(plugin, p::updateInventory);
+            }
+        } else if (flyLvl != null && isWeapon) {
+            String roman = flyLvl == 1 ? "I" : "II";
+            resMeta.getPersistentDataContainer().set(ShopItems.ENCHANT_FLY_KEY, PersistentDataType.INTEGER, flyLvl);
+            lore.removeIf(l -> l.contains("Лети "));
+            lore.add(ShopItems.color("&#55FFFF★ Лети " + roman));
+            resMeta.setLore(lore);
+            result.setItemMeta(resMeta);
+
+            inv.setMaximumRepairCost(100);
+            inv.setRepairCost(flyLvl == 1 ? 10 : 15);
+            e.setResult(result);
+            if (e.getView().getPlayer() instanceof Player p) {
+                Bukkit.getScheduler().runTask(plugin, p::updateInventory);
+            }
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onAnvilTakeResult(InventoryClickEvent e) {
+        if (e.getInventory().getType() != InventoryType.ANVIL) return;
+        if (e.getRawSlot() != 2) return;
+        AnvilInventory inv = (AnvilInventory) e.getInventory();
+        ItemStack second = inv.getItem(1);
+        ItemStack result = e.getCurrentItem();
+        if (second == null || result == null || result.getType().isAir() || !second.hasItemMeta()) return;
+
+        ItemMeta bm = second.getItemMeta();
+        if (bm.getPersistentDataContainer().has(ShopItems.ENCHANT_UNBREAKABLE_KEY, PersistentDataType.BYTE)
+                || bm.getPersistentDataContainer().has(ShopItems.ENCHANT_FLY_KEY, PersistentDataType.INTEGER)) {
+            if (e.getWhoClicked() instanceof Player p) {
+                e.setCancelled(true);
+                int cost = Math.max(1, inv.getRepairCost());
+                if (p.getLevel() < cost && p.getGameMode() != GameMode.CREATIVE) {
+                    p.sendMessage(ShopItems.color("&cНужно уровней опыта: &e" + cost));
+                    return;
+                }
+                if (p.getGameMode() != GameMode.CREATIVE) p.setLevel(p.getLevel() - cost);
+
+                inv.setItem(0, null);
+                if (second.getAmount() > 1) {
+                    second.setAmount(second.getAmount() - 1);
+                } else {
+                    inv.setItem(1, null);
+                }
+                inv.setItem(2, null);
+                p.setItemOnCursor(result.clone());
+                p.playSound(p.getLocation(), Sound.BLOCK_ANVIL_USE, 1f, 1f);
+                p.updateInventory();
+            }
+        }
+    }
+
+    // --- КАСТОМНЫЙ МЕШОК НА 5 СТАКОВ (ОТКРЫТИЕ ПО ПКМ И СОХРАНЕНИЕ) ---
+    private static final String BUNDLE_GUI_TITLE = ShopItems.color("&#FF8C00&l🎒 Мешок (5 стаков)");
+
+    @EventHandler
+    public void onBundleOpen(org.bukkit.event.player.PlayerInteractEvent e) {
+        if (e.getAction() != org.bukkit.event.block.Action.RIGHT_CLICK_AIR
+                && e.getAction() != org.bukkit.event.block.Action.RIGHT_CLICK_BLOCK) return;
+        ItemStack item = e.getItem();
+        if (item == null || item.getType() != Material.BUNDLE || !item.hasItemMeta()) return;
+        String rawData = item.getItemMeta().getPersistentDataContainer().get(ShopItems.CUSTOM_BUNDLE_KEY, PersistentDataType.STRING);
+        if (rawData == null) return;
+
+        e.setCancelled(true);
+        Player p = e.getPlayer();
+        org.bukkit.inventory.Inventory gui = Bukkit.createInventory(null, 9, BUNDLE_GUI_TITLE);
+
+        ItemStack lock = new ItemStack(Material.GRAY_STAINED_GLASS_PANE);
+        ItemMeta lm = lock.getItemMeta();
+        if (lm != null) {
+            lm.setDisplayName(" ");
+            lock.setItemMeta(lm);
+        }
+        gui.setItem(0, lock);
+        gui.setItem(1, lock);
+        gui.setItem(7, lock);
+        gui.setItem(8, lock);
+
+        // Загружаем сохранённые 5 стаков из Base64 (слоты 2, 3, 4, 5, 6)
+        if (!rawData.isEmpty()) {
+            try {
+                byte[] bytes = Base64.getDecoder().decode(rawData);
+                try (org.bukkit.util.io.BukkitObjectInputStream in = new org.bukkit.util.io.BukkitObjectInputStream(new java.io.ByteArrayInputStream(bytes))) {
+                    for (int i = 0; i < 5; i++) {
+                        gui.setItem(2 + i, (ItemStack) in.readObject());
+                    }
+                }
+            } catch (Exception ignored) {}
+        }
+
+        p.playSound(p.getLocation(), Sound.ITEM_BUNDLE_DROP_CONTENTS, 1f, 1.2f);
+        p.openInventory(gui);
+    }
+
+    @EventHandler
+    public void onBundleGuiClick(InventoryClickEvent e) {
+        if (!e.getView().getTitle().equals(BUNDLE_GUI_TITLE)) return;
+        int raw = e.getRawSlot();
+        if (raw == 0 || raw == 1 || raw == 7 || raw == 8) {
+            e.setCancelled(true);
+            return;
+        }
+        // Запрещаем класть мешок внутрь самого себя
+        ItemStack cur = e.getCurrentItem();
+        ItemStack cursor = e.getCursor();
+        if ((cur != null && cur.getType() == Material.BUNDLE) || (cursor != null && cursor.getType() == Material.BUNDLE)) {
+            e.setCancelled(true);
+        }
+    }
+
+    @EventHandler
+    public void onBundleClose(org.bukkit.event.inventory.InventoryCloseEvent e) {
+        if (!e.getView().getTitle().equals(BUNDLE_GUI_TITLE)) return;
+        if (!(e.getPlayer() instanceof Player p)) return;
+
+        ItemStack hand = p.getInventory().getItemInMainHand();
+        if (hand.getType() != Material.BUNDLE || !hand.hasItemMeta()
+                || !hand.getItemMeta().getPersistentDataContainer().has(ShopItems.CUSTOM_BUNDLE_KEY, PersistentDataType.STRING)) {
+            hand = p.getInventory().getItemInOffHand();
+            if (hand.getType() != Material.BUNDLE || !hand.hasItemMeta()) return;
+        }
+
+        org.bukkit.inventory.Inventory gui = e.getInventory();
+        try {
+            java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream();
+            try (org.bukkit.util.io.BukkitObjectOutputStream out = new org.bukkit.util.io.BukkitObjectOutputStream(baos)) {
+                for (int i = 0; i < 5; i++) {
+                    out.writeObject(gui.getItem(2 + i));
+                }
+            }
+            String encoded = Base64.getEncoder().encodeToString(baos.toByteArray());
+            ItemMeta meta = hand.getItemMeta();
+            meta.getPersistentDataContainer().set(ShopItems.CUSTOM_BUNDLE_KEY, PersistentDataType.STRING, encoded);
+            hand.setItemMeta(meta);
+            p.playSound(p.getLocation(), Sound.ITEM_BUNDLE_INSERT, 1f, 1.2f);
+        } catch (Exception ignored) {}
     }
 }
