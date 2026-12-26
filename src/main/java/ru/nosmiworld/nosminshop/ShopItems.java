@@ -458,4 +458,22 @@ public class ShopItems {
         }
         return is;
     }
+        // --- 10. КАСТОМНЫЙ МЕШОК (НА 5 СТАКОВ) ---
+    public static ItemStack customBundle() {
+        ItemStack is = new ItemStack(Material.BUNDLE);
+        ItemMeta m = is.getItemMeta();
+        if (m != null) {
+            m.setDisplayName(color("&#FF8C00&l🎒 Бездонный Мешок &7(5 стаков)"));
+            m.setLore(List.of(
+                    color("&8Уникальный рюкзак"),
+                    "",
+                    color(" &8▪ &7Вмещает до &e5 полных стаков &7любых предметов"),
+                    color(" &8▪ &7Нажмите &aПКМ &7в руке, чтобы открыть"),
+                    color(" &8▪ &7Вещи сохраняются внутри при передаче")
+            ));
+            m.getPersistentDataContainer().set(CUSTOM_BUNDLE_KEY, PersistentDataType.STRING, "");
+            is.setItemMeta(m);
+        }
+        return is;
+    }
 }
