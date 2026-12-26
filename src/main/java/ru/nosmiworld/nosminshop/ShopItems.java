@@ -24,6 +24,8 @@ import java.util.regex.Pattern;
 public class ShopItems {
 
     private static final Pattern HEX = Pattern.compile("&#([A-Fa-f0-9]{6})");
+    public static final NamespacedKey ENCHANT_UNBREAKABLE_KEY = new NamespacedKey("nosminshop", "ench_unbreakable");
+    public static final NamespacedKey ENCHANT_FLY_KEY = new NamespacedKey("nosminshop", "ench_fly_level");
     public static final NamespacedKey SPECIAL_KEY = new NamespacedKey("nosminshop", "special_id");
     public static final NamespacedKey PICK_KEY = new NamespacedKey("nosminshop", "pickaxe_type");
 
@@ -401,5 +403,56 @@ public class ShopItems {
 
     public static ItemStack eggItem(Material eggMat) {
         return new ItemStack(eggMat, 1);
+            // --- 8. КАСТОМНЫЕ ЧАРЫ (КНИГИ ДЛЯ НАКОВАЛЬНИ) ---
+    public static ItemStack bookUnbreakable() {
+        ItemStack is = new ItemStack(Material.ENCHANTED_BOOK);
+        ItemMeta m = is.getItemMeta();
+        if (m != null) {
+            m.setDisplayName(color("&#FFAA00&l📖 Книга: Нерушимость"));
+            m.setLore(List.of(
+                    color("&8Уникальное зачарование"),
+                    "",
+                    color(" &8▪ &7Делает предмет &eполностью неломаемым"),
+                    color(" &8▪ &7Накладывается на: &fИнструменты и Броню"),
+                    color(" &8▪ &7Объедините с предметом в &aнаковальне")
+            ));
+            m.getPersistentDataContainer().set(ENCHANT_UNBREAKABLE_KEY, PersistentDataType.BYTE, (byte) 1);
+            is.setItemMeta(m);
+        }
+        return is;
+    }
+
+    public static ItemStack bookFly(int level) {
+        ItemStack is = new ItemStack(Material.ENCHANTED_BOOK);
+        ItemMeta m = is.getItemMeta();
+        if (m != null) {
+            String roman = level == 1 ? "I" : "II";
+            int chance = level == 1 ? 15 : 20;
+            m.setDisplayName(color("&#55FFFF&l📖 Книга: Лети " + roman));
+            m.setLore(List.of(
+                    color("&8Боевое зачарование"),
+                    "",
+                    color(" &8▪ &7Шанс при ударе: &b" + chance + "%"),
+                    color(" &8▪ &7Подкидывает врага на &e15 блоков &7вверх"),
+                    color(" &8▪ &7Через 2 сек. резко кидает вниз (урон от падения)"),
+                    color(" &8▪ &7Накладывается на: &fМечи и Топоры")
+            ));
+            m.getPersistentDataContainer().set(ENCHANT_FLY_KEY, PersistentDataType.INTEGER, level);
+            is.setItemMeta(m);
+        }
+        return is;
+    }
+
+    // --- 9. РАСХОДНИКИ ---
+    public static ItemStack consumable(Material mat, int amount, String displayName) {
+        ItemStack is = new ItemStack(mat, amount);
+        if (displayName != null && !displayName.isEmpty()) {
+            ItemMeta m = is.getItemMeta();
+            if (m != null) {
+                m.setDisplayName(color(displayName));
+                is.setItemMeta(m);
+            }
+        }
+        return is;
     }
 }
