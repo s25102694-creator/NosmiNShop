@@ -403,6 +403,8 @@ public class ShopItems {
 
     public static ItemStack eggItem(Material eggMat) {
         return new ItemStack(eggMat, 1);
+    }
+    
             // --- 8. КАСТОМНЫЕ ЧАРЫ (КНИГИ ДЛЯ НАКОВАЛЬНИ) ---
     public static ItemStack bookUnbreakable() {
         ItemStack is = new ItemStack(Material.ENCHANTED_BOOK);
