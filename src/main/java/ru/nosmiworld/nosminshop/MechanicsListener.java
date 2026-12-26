@@ -414,7 +414,9 @@ public class MechanicsListener implements Listener {
         }
         cooldowns.put(p.getUniqueId(), now + sec * 1000L);
         return true;
-        // --- НАЛОЖЕНИЕ КАСТОМНЫХ КНИГ В НАКОВАЛЬНЕ (ФИКС ДЛЯ PAPER 1.21.4) ---
+    }
+
+    // --- 6. НАЛОЖЕНИЕ КАСТОМНЫХ КНИГ В НАКОВАЛЬНЕ (ФИКС ДЛЯ PAPER 1.21.4) ---
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onAnvilPrepare(PrepareAnvilEvent e) {
         AnvilInventory inv = e.getInventory();
@@ -506,13 +508,48 @@ public class MechanicsListener implements Listener {
         }
     }
 
-    // --- КАСТОМНЫЙ МЕШОК НА 5 СТАКОВ (ОТКРЫТИЕ ПО ПКМ И СОХРАНЕНИЕ) ---
+    // --- 7. ЗАЩИТА ОТ ПОЛОМКИ И ЧАР "ЛЕТИ I / II" ---
+    @EventHandler
+    public void onItemDamage(PlayerItemDamageEvent e) {
+        if (e.getItem().hasItemMeta() && e.getItem().getItemMeta().isUnbreakable()) {
+            e.setCancelled(true);
+        }
+    }
+
+    @EventHandler
+    public void onFlyEnchantHit(EntityDamageByEntityEvent e) {
+        if (e.isCancelled()) return;
+        if (!(e.getDamager() instanceof Player attacker)) return;
+        if (!(e.getEntity() instanceof LivingEntity target)) return;
+
+        ItemStack weapon = attacker.getInventory().getItemInMainHand();
+        if (!weapon.hasItemMeta()) return;
+
+        Integer lvl = weapon.getItemMeta().getPersistentDataContainer().get(ShopItems.ENCHANT_FLY_KEY, PersistentDataType.INTEGER);
+        if (lvl == null) return;
+
+        double chance = (lvl == 1) ? 15.0 : 20.0;
+        if (ThreadLocalRandom.current().nextDouble() * 100.0 >= chance) return;
+
+        target.setVelocity(new Vector(0, 1.55, 0));
+        target.getWorld().playSound(target.getLocation(), Sound.ENTITY_FIREWORK_ROCKET_LAUNCH, 1f, 1.2f);
+        attacker.sendActionBar(ShopItems.color("&#55FFFF&l★ Чар Лети сработал!"));
+
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (target.isValid() && !target.isDead()) {
+                target.setFallDistance(16.0f);
+                target.setVelocity(new Vector(0, -2.6, 0));
+                target.getWorld().playSound(target.getLocation(), Sound.ENTITY_ANVIL_LAND, 0.6f, 1.6f);
+            }
+        }, 40L);
+    }
+
+    // --- 8. КАСТОМНЫЙ МЕШОК НА 5 СТАКОВ ---
     private static final String BUNDLE_GUI_TITLE = ShopItems.color("&#FF8C00&l🎒 Мешок (5 стаков)");
 
     @EventHandler
-    public void onBundleOpen(org.bukkit.event.player.PlayerInteractEvent e) {
-        if (e.getAction() != org.bukkit.event.block.Action.RIGHT_CLICK_AIR
-                && e.getAction() != org.bukkit.event.block.Action.RIGHT_CLICK_BLOCK) return;
+    public void onBundleOpen(PlayerInteractEvent e) {
+        if (e.getAction() != Action.RIGHT_CLICK_AIR && e.getAction() != Action.RIGHT_CLICK_BLOCK) return;
         ItemStack item = e.getItem();
         if (item == null || item.getType() != Material.BUNDLE || !item.hasItemMeta()) return;
         String rawData = item.getItemMeta().getPersistentDataContainer().get(ShopItems.CUSTOM_BUNDLE_KEY, PersistentDataType.STRING);
@@ -520,7 +557,7 @@ public class MechanicsListener implements Listener {
 
         e.setCancelled(true);
         Player p = e.getPlayer();
-        org.bukkit.inventory.Inventory gui = Bukkit.createInventory(null, 9, BUNDLE_GUI_TITLE);
+        Inventory gui = Bukkit.createInventory(null, 9, BUNDLE_GUI_TITLE);
 
         ItemStack lock = new ItemStack(Material.GRAY_STAINED_GLASS_PANE);
         ItemMeta lm = lock.getItemMeta();
@@ -533,7 +570,6 @@ public class MechanicsListener implements Listener {
         gui.setItem(7, lock);
         gui.setItem(8, lock);
 
-        // Загружаем сохранённые 5 стаков из Base64 (слоты 2, 3, 4, 5, 6)
         if (!rawData.isEmpty()) {
             try {
                 byte[] bytes = Base64.getDecoder().decode(rawData);
@@ -557,7 +593,6 @@ public class MechanicsListener implements Listener {
             e.setCancelled(true);
             return;
         }
-        // Запрещаем класть мешок внутрь самого себя
         ItemStack cur = e.getCurrentItem();
         ItemStack cursor = e.getCursor();
         if ((cur != null && cur.getType() == Material.BUNDLE) || (cursor != null && cursor.getType() == Material.BUNDLE)) {
@@ -566,7 +601,7 @@ public class MechanicsListener implements Listener {
     }
 
     @EventHandler
-    public void onBundleClose(org.bukkit.event.inventory.InventoryCloseEvent e) {
+    public void onBundleClose(InventoryCloseEvent e) {
         if (!e.getView().getTitle().equals(BUNDLE_GUI_TITLE)) return;
         if (!(e.getPlayer() instanceof Player p)) return;
 
@@ -577,7 +612,7 @@ public class MechanicsListener implements Listener {
             if (hand.getType() != Material.BUNDLE || !hand.hasItemMeta()) return;
         }
 
-        org.bukkit.inventory.Inventory gui = e.getInventory();
+        Inventory gui = e.getInventory();
         try {
             java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream();
             try (org.bukkit.util.io.BukkitObjectOutputStream out = new org.bukkit.util.io.BukkitObjectOutputStream(baos)) {
