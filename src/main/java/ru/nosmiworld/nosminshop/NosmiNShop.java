@@ -236,29 +236,35 @@ private void fillGlass(Inventory inv, Material mat) {
 ItemStack glass = makeIcon(mat, " ", List.of());
 for (int i = 0; i < inv.getSize(); i++) inv.setItem(i, glass);
 }
-    private ItemStack makeIcon(Material mat, String name, List lore) {
+    private ItemStack makeIcon(Material mat, String name, List<String> lore) {
         ItemStack item = new ItemStack(mat);
         ItemMeta meta = item.getItemMeta();
         if (meta != null) {
             meta.setDisplayName(ShopItems.color(name));
-            List colored = new ArrayList<>();
-            for (String s : lore) colored.add(ShopItems.color(s));
+            List<String> colored = new ArrayList<>();
+            for (String s : lore) {
+                colored.add(ShopItems.color(s));
+            }
+            meta.setLore(colored);
+            item.setItemMeta(meta);
         }
-return item;
-}
-private int parseInt(String s, int def) {
-try {
-return Integer.parseInt(s);
-} catch (NumberFormatException e) {
-return def;
-}
-}
-@Override
-public List onTabComplete(CommandSender sender, Command cmd, String alias, String[] args) {
-if (!sender.hasPermission("nosminshop.admin")) return List.of();
-if (args.length == 1) return List.of("give");
-if (args.length == 2) return null;
-if (args.length == 3) return new ArrayList<>(prices.keySet());
-return List.of();
-}
+        return item;
+    }
+
+    private int parseInt(String s, int def) {
+        try {
+            return Integer.parseInt(s);
+        } catch (NumberFormatException e) {
+            return def;
+        }
+    }
+
+    @Override
+    public List<String> onTabComplete(CommandSender sender, Command cmd, String alias, String[] args) {
+        if (!sender.hasPermission("nosminshop.admin")) return List.of();
+        if (args.length == 1) return List.of("give");
+        if (args.length == 2) return null;
+        if (args.length == 3) return new ArrayList<>(prices.keySet());
+        return List.of();
+    }
 }
