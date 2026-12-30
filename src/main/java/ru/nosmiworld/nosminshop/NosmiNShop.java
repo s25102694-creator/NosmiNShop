@@ -31,11 +31,12 @@ public class NosmiNShop extends JavaPlugin implements CommandExecutor, TabComple
     private static final String CAT_BOOKS = ShopItems.color("&8» &#55FFFF&lУникальные книги");
 
     private final Map<String, Integer> prices = new LinkedHashMap<>();
+    private final Map<String, Integer> giveAmounts = new LinkedHashMap<>();
 
     @Override
     public void onEnable() {
         ShopItems.init(this);
-        setupPrices();
+        setupPricesAndAmounts();
         if (getCommand("nshop") != null) {
             getCommand("nshop").setExecutor(this);
             getCommand("nshop").setTabCompleter(this);
@@ -44,24 +45,35 @@ public class NosmiNShop extends JavaPlugin implements CommandExecutor, TabComple
         Bukkit.getPluginManager().registerEvents(new MechanicsListener(this), this);
     }
 
-    private void setupPrices() {
+    private void setupPricesAndAmounts() {
         prices.put("punisher_pickaxe", 250);
         prices.put("heracles_pickaxe", 600);
-        prices.put("plast", 45);
-        prices.put("desor", 50);
-        prices.put("freeze_snowball", 35);
+
+        prices.put("plast", 120);
+        giveAmounts.put("plast", 8);
+
+        prices.put("desor", 150);
+        giveAmounts.put("desor", 8);
+
+        prices.put("freeze_snowball", 100);
+        giveAmounts.put("freeze_snowball", 16);
+
+        prices.put("god_aura", 6000);
+        giveAmounts.put("god_aura", 8);
+
         prices.put("damager", 350);
+        prices.put("custom_bundle", 120);
+
         prices.put("loader_1x1", 150);
         prices.put("loader_2x2", 350);
         prices.put("loader_3x3", 750);
+
         prices.put("book_unbreakable", 200);
         prices.put("book_fly_1", 180);
         prices.put("book_fly_2", 320);
-        prices.put("custom_bundle", 120);
     }
 
     public int getNosmiki(Player p) {
-        // Сначала пробуем получить через PlaceholderAPI (если плагин валюты регистрирует плейсхолдер)
         if (Bukkit.getPluginManager().isPluginEnabled("PlaceholderAPI")) {
             try {
                 Class<?> papi = Class.forName("me.clip.placeholderapi.PlaceholderAPI");
@@ -80,7 +92,6 @@ public class NosmiNShop extends JavaPlugin implements CommandExecutor, TabComple
             }
         }
 
-        // Резервное чтение актуального файла NosmiDonate/data.yml с диска
         File f = new File(getDataFolder().getParentFile(), "NosmiDonate/data.yml");
         if (!f.exists()) return 0;
         YamlConfiguration cfg = YamlConfiguration.loadConfiguration(f);
@@ -113,7 +124,7 @@ public class NosmiNShop extends JavaPlugin implements CommandExecutor, TabComple
                 sender.sendMessage(ShopItems.color("&cИгрок не найден!"));
                 return true;
             }
-            int amount = args.length >= 4 ? parseInt(args[3], 1) : 1;
+            int amount = args.length >= 4 ? parseInt(args[3], giveAmounts.getOrDefault(args[2], 1)) : giveAmounts.getOrDefault(args[2], 1);
             ItemStack item = ShopItems.getItemById(args[2], amount);
             if (item == null) {
                 sender.sendMessage(ShopItems.color("&cНеизвестный предмет!"));
@@ -139,7 +150,7 @@ public class NosmiNShop extends JavaPlugin implements CommandExecutor, TabComple
         inv.setItem(10, makeIcon(Material.NETHERITE_PICKAXE, "&#FFD700&l⛏ Уникальные кирки",
                 List.of("&7Кирки Карателя (3x3) и Геракла (5x5)", "&7с магнитом, автоплавкой и пингером.", "", "&#55FF55▶ Нажмите, чтобы открыть")));
         inv.setItem(12, makeIcon(Material.TOTEM_OF_UNDYING, "&#FF3366&l⚔ Предметы для ПВП",
-                List.of("&7Пласт, Дезор, Снежок заморозки,", "&7Дамагер и Мешок на 5 стаков.", "", "&#55FF55▶ Нажмите, чтобы открыть")));
+                List.of("&7Пласт (8 шт), Дезор (8 шт), Снежки (16 шт),", "&7Божья аура (8 шт), Дамагер и Мешок.", "", "&#55FF55▶ Нажмите, чтобы открыть")));
         inv.setItem(14, makeIcon(Material.BEACON, "&#55FF55&l⚡ Прогрузчики чанков",
                 List.of("&7Держат фермы активными 24/7", "&7в радиусе 1x1, 2x2 и 3x3 чанка.", "", "&#55FF55▶ Нажмите, чтобы открыть")));
         inv.setItem(16, makeIcon(Material.ENCHANTED_BOOK, "&#55FFFF&l📖 Уникальные книги",
@@ -158,13 +169,15 @@ public class NosmiNShop extends JavaPlugin implements CommandExecutor, TabComple
         int[] slots = {10, 11, 12, 13, 14, 15, 16};
         for (int i = 0; i < itemIds.size() && i < slots.length; i++) {
             String id = itemIds.get(i);
-            ItemStack item = ShopItems.getItemById(id, 1);
+            int amt = giveAmounts.getOrDefault(id, 1);
+            ItemStack item = ShopItems.getItemById(id, amt);
             if (item == null) continue;
             ItemMeta meta = item.getItemMeta();
             List<String> lore = meta.hasLore() && meta.getLore() != null ? new ArrayList<>(meta.getLore()) : new ArrayList<>();
             int price = prices.getOrDefault(id, 100);
             lore.add("");
             lore.add(ShopItems.color("&8▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬"));
+            lore.add(ShopItems.color("&fКоличество: &#55FFFF" + amt + " шт."));
             lore.add(ShopItems.color("&fЦена: &#FFD700&l" + price + " носмиков"));
             lore.add(ShopItems.color("&#55FF55▶ Нажмите ЛКМ для покупки"));
             meta.setLore(lore);
@@ -191,7 +204,7 @@ public class NosmiNShop extends JavaPlugin implements CommandExecutor, TabComple
         if (title.equals(MAIN_TITLE)) {
             switch (e.getRawSlot()) {
                 case 10 -> openCategory(p, CAT_PICKAXES, List.of("punisher_pickaxe", "heracles_pickaxe"));
-                case 12 -> openCategory(p, CAT_PVP, List.of("plast", "desor", "freeze_snowball", "damager", "custom_bundle"));
+                case 12 -> openCategory(p, CAT_PVP, List.of("plast", "desor", "freeze_snowball", "god_aura", "damager", "custom_bundle"));
                 case 14 -> openCategory(p, CAT_LOADERS, List.of("loader_1x1", "loader_2x2", "loader_3x3"));
                 case 16 -> openCategory(p, CAT_BOOKS, List.of("book_unbreakable", "book_fly_1", "book_fly_2"));
             }
@@ -199,61 +212,55 @@ public class NosmiNShop extends JavaPlugin implements CommandExecutor, TabComple
             return;
         }
 
-        if (e.getRawSlot() == 22 && clicked.getType() == Material.ARROW) {
-            openMainMenu(p);
-            p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 0.8f, 1f);
-            return;
-        }
-
-        String shopId = clicked.getItemMeta().getPersistentDataContainer().get(ShopItems.SHOP_ID_KEY, PersistentDataType.STRING);
-        if (shopId == null) return;
-
-        int price = prices.getOrDefault(shopId, 100);
-        if (!takeNosmiki(p, price)) {
-            p.sendMessage(ShopItems.color("&c✖ Недостаточно носмиков! Нужно: &#FFD700" + price + " &c(у вас: &f" + getNosmiki(p) + "&c)."));
-            p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 1f, 1f);
-            return;
-        }
-
-        ItemStack bought = ShopItems.getItemById(shopId, 1);
-        p.getInventory().addItem(bought).values().forEach(rem -> p.getWorld().dropItemNaturally(p.getLocation(), rem));
-        p.sendMessage(ShopItems.color("&#55FF55✔ Вы успешно приобрели " + bought.getItemMeta().getDisplayName() + " &aза &#FFD700" + price + " носмиков&a!"));
-        p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1f, 1.3f);
-        p.closeInventory();
-    }
-
-    private void fillGlass(Inventory inv, Material mat) {
-        ItemStack glass = makeIcon(mat, " ", List.of());
-        for (int i = 0; i < inv.getSize(); i++) inv.setItem(i, glass);
-    }
-
-    private ItemStack makeIcon(Material mat, String name, List<String> lore) {
-        ItemStack item = new ItemStack(mat);
-        ItemMeta meta = item.getItemMeta();
-        if (meta != null) {
-            meta.setDisplayName(ShopItems.color(name));
-            List<String> colored = new ArrayList<>();
-            for (String s : lore) colored.add(ShopItems.color(s));
-            meta.setLore(colored);
-            item.setItemMeta(meta);
-        }
-        return item;
-    }
-
-    private int parseInt(String s, int def) {
-        try {
-            return Integer.parseInt(s);
-        } catch (NumberFormatException e) {
-            return def;
-        }
-    }
-
-    @Override
-    public List<String> onTabComplete(CommandSender sender, Command cmd, String alias, String[] args) {
-        if (!sender.hasPermission("nosminshop.admin")) return List.of();
-        if (args.length == 1) return List.of("give");
-        if (args.length == 2) return null;
-        if (args.length == 3) return new ArrayList<>(prices.keySet());
-        return List.of();
-    }
+if (e.getRawSlot() == 22 && clicked.getType() == Material.ARROW) {
+openMainMenu(p);
+p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 0.8f, 1f);
+return;
+}
+String shopId = clicked.getItemMeta().getPersistentDataContainer().get(ShopItems.SHOP_ID_KEY, PersistentDataType.STRING);
+if (shopId == null) return;
+int price = prices.getOrDefault(shopId, 100);
+int amt = giveAmounts.getOrDefault(shopId, 1);
+if (!takeNosmiki(p, price)) {
+p.sendMessage(ShopItems.color("&c✖ Недостаточно носмиков! Нужно: &#FFD700" + price + " &c(у вас: &f" + getNosmiki(p) + "&c)."));
+p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 1f, 1f);
+return;
+}
+ItemStack bought = ShopItems.getItemById(shopId, amt);
+p.getInventory().addItem(bought).values().forEach(rem -> p.getWorld().dropItemNaturally(p.getLocation(), rem));
+p.sendMessage(ShopItems.color("&#55FF55✔ Вы успешно приобрели " + bought.getItemMeta().getDisplayName() + " &7(" + amt + " шт.) &aза &#FFD700" + price + " носмиков&a!"));
+p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1f, 1.3f);
+p.closeInventory();
+}
+private void fillGlass(Inventory inv, Material mat) {
+ItemStack glass = makeIcon(mat, " ", List.of());
+for (int i = 0; i < inv.getSize(); i++) inv.setItem(i, glass);
+}
+private ItemStack makeIcon(Material mat, String name, List lore) {
+ItemStack item = new ItemStack(mat);
+ItemMeta meta = item.getItemMeta();
+if (meta != null) {
+meta.setDisplayName(ShopItems.color(name));
+List colored = new ArrayList<>();
+for (String s : lore) colored.add(ShopItems.color(s));
+meta.setLore(colored);
+item.setItemMeta(meta);
+}
+return item;
+}
+private int parseInt(String s, int def) {
+try {
+return Integer.parseInt(s);
+} catch (NumberFormatException e) {
+return def;
+}
+}
+@Override
+public List onTabComplete(CommandSender sender, Command cmd, String alias, String[] args) {
+if (!sender.hasPermission("nosminshop.admin")) return List.of();
+if (args.length == 1) return List.of("give");
+if (args.length == 2) return null;
+if (args.length == 3) return new ArrayList<>(prices.keySet());
+return List.of();
+}
 }
