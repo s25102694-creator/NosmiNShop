@@ -13,6 +13,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.inventory.meta.PotionMeta;
 import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 
@@ -24,11 +25,17 @@ import java.util.regex.Pattern;
 public class ShopItems {
 
     private static final Pattern HEX = Pattern.compile("&#([A-Fa-f0-9]{6})");
+
+    public static final NamespacedKey SHOP_ID_KEY = new NamespacedKey("nosminshop", "shop_item_id");
     public static final NamespacedKey ENCHANT_UNBREAKABLE_KEY = new NamespacedKey("nosminshop", "ench_unbreakable");
     public static final NamespacedKey CUSTOM_BUNDLE_KEY = new NamespacedKey("nosminshop", "custom_bundle_data");
     public static final NamespacedKey ENCHANT_FLY_KEY = new NamespacedKey("nosminshop", "ench_fly_level");
     public static final NamespacedKey SPECIAL_KEY = new NamespacedKey("nosminshop", "special_id");
     public static final NamespacedKey PICK_KEY = new NamespacedKey("nosminshop", "pickaxe_type");
+
+    public static void init(JavaPlugin plugin) {
+        // Инициализация ключей
+    }
 
     public static String color(String text) {
         Matcher matcher = HEX.matcher(text);
@@ -38,6 +45,31 @@ public class ShopItems {
         }
         matcher.appendTail(buffer);
         return ChatColor.translateAlternateColorCodes('&', buffer.toString());
+    }
+
+    public static ItemStack getItemById(String id, int amount) {
+        return switch (id) {
+            case "punisher_pickaxe" -> punisherPickaxe();
+            case "heracles_pickaxe" -> heraclesPickaxe();
+            case "heracles_sword" -> heraclesSword();
+            case "god_sword" -> godSword();
+            case "plast", "desor", "freeze_snowball", "damager", "god_aura",
+                 "loader_1x1", "loader_2x2", "loader_3x3" -> specialItem(id, amount);
+            case "book_unbreakable" -> bookUnbreakable();
+            case "book_fly_1" -> bookFly(1);
+            case "book_fly_2" -> bookFly(2);
+            case "custom_bundle" -> customBundle();
+            case "talisman_ares" -> talismanAres();
+            case "talisman_heracles" -> talismanHeracles();
+            case "talisman_air" -> talismanAir();
+            case "talisman_life" -> talismanLife();
+            case "potion_stink" -> potionStink();
+            case "potion_god" -> potionGodHelp();
+            case "potion_winner" -> potionWinner();
+            case "potion_corruption" -> potionCorruption();
+            case "potion_killer" -> potionKiller();
+            default -> null;
+        };
     }
 
     // --- 1. ОРУЖИЕ ---
@@ -181,7 +213,7 @@ public class ShopItems {
         return is;
     }
 
-    // --- 4. ТАЛИСМАНЫ (строго во второй руке EquipmentSlotGroup.OFFHAND) ---
+    // --- 4. ТАЛИСМАНЫ ---
     public static ItemStack talismanAres() {
         ItemStack is = new ItemStack(Material.TOTEM_OF_UNDYING);
         ItemMeta m = is.getItemMeta();
@@ -259,6 +291,7 @@ public class ShopItems {
         }
         return is;
     }
+
     // --- 5. ВЗРЫВНЫЕ ЗЕЛЬЯ ---
     private static ItemStack makeSplashPotion(String name, Color col, List<PotionEffect> effects, List<String> lore) {
         ItemStack is = new ItemStack(Material.SPLASH_POTION);
@@ -368,13 +401,22 @@ public class ShopItems {
                     color("&7Попадание замораживает врага в ледяной"),
                     color("&7сфере и накладывает сильное замедление.")
             );
+        } else if (id.equals("god_aura")) {
+            mat = Material.NETHER_STAR;
+            name = "&#FFD700&l✦ Божья аура";
+            lore = List.of(
+                    color("&7ПКМ — мгновенно снимает &cвсе эффекты &7и дает:"),
+                    color(" &8▪ &cСила II &7(2 мин)"),
+                    color(" &8▪ &bСкорость II &7(2 мин)"),
+                    color(" &8▪ &6Огнестойкость &7(2 мин)")
+            );
         } else if (id.equals("damager")) {
             mat = Material.DISPENSER;
             name = "&#FF3333&lДамагер";
             lore = List.of(
-                    color("&7ПКМ — открыть меню Дамагера."),
-                    color("&7Поместите меч внутрь, чтобы он автоматически"),
-                    color("&7атаковал врагов рядом с силой чар вашего меча.")
+                    color("&7Установите блок на землю, чтобы он автоматически"),
+                    color("&7атаковал &eмобов &7в радиусе &c2.5 блоков&7."),
+                    color("&7ПКМ по установленному блоку — положить меч с чарами.")
             );
         } else if (id.startsWith("loader_")) {
             String size = id.replace("loader_", "");
@@ -405,8 +447,8 @@ public class ShopItems {
     public static ItemStack eggItem(Material eggMat) {
         return new ItemStack(eggMat, 1);
     }
-    
-            // --- 8. КАСТОМНЫЕ ЧАРЫ (КНИГИ ДЛЯ НАКОВАЛЬНИ) ---
+
+    // --- 8. КАСТОМНЫЕ ЧАРЫ ---
     public static ItemStack bookUnbreakable() {
         ItemStack is = new ItemStack(Material.ENCHANTED_BOOK);
         ItemMeta m = is.getItemMeta();
@@ -458,7 +500,8 @@ public class ShopItems {
         }
         return is;
     }
-        // --- 10. КАСТОМНЫЙ МЕШОК (НА 5 СТАКОВ) ---
+
+    // --- 10. КАСТОМНЫЙ МЕШОК ---
     public static ItemStack customBundle() {
         ItemStack is = new ItemStack(Material.BUNDLE);
         ItemMeta m = is.getItemMeta();
