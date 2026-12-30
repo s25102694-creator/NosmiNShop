@@ -221,11 +221,11 @@ private void openCategory(Player p, String title) {
 Inventory inv = Bukkit.createInventory(null, 36, title);
 fillGlass(inv, Material.GRAY_STAINED_GLASS_PANE);
 List list = catalogs.getOrDefault(title, List.of());
-for (ShopProduct sp : list) {
-if (sp.slot() >= 0 && sp.slot() < 36) {
-inv.setItem(sp.slot(), sp.displayItem());
-}
-}
+        for (ShopProduct sp : catalogs.getOrDefault(title, List.of())) {
+            if (sp.slot() >= 0 && sp.slot() < 36) {
+                inv.setItem(sp.slot(), sp.displayItem());
+            }
+        }
 inv.setItem(31, makeIcon(Material.ARROW, "&c◀ Назад в меню", List.of("&7Вернуться к выбору категорий")));
 p.openInventory(inv);
 }
@@ -298,20 +298,20 @@ private void fillGlass(Inventory inv, Material mat) {
 ItemStack glass = makeIcon(mat, " ", List.of());
 for (int i = 0; i < inv.getSize(); i++) inv.setItem(i, glass);
 }
-private ItemStack makeIcon(Material mat, String name, List lore) {
-ItemStack item = new ItemStack(mat);
-ItemMeta meta = item.getItemMeta();
-if (meta != null) {
-meta.setDisplayName(ShopItems.color(name));
-List colored = new ArrayList<>();
-for (String s : lore) {
-colored.add(ShopItems.color(s));
-}
-meta.setLore(colored);
-item.setItemMeta(meta);
-}
-return item;
-}
+    private ItemStack makeIcon(Material mat, String name, List<String> lore) {
+        ItemStack item = new ItemStack(mat);
+        ItemMeta meta = item.getItemMeta();
+        if (meta != null) {
+            meta.setDisplayName(ShopItems.color(name));
+            var colored = new ArrayList<String>();
+            for (String s : lore) {
+                colored.add(ShopItems.color(s));
+            }
+            meta.setLore(colored);
+            item.setItemMeta(meta);
+        }
+        return item;
+    }
 private int parseInt(String s, int def) {
 try {
 return Integer.parseInt(s);
@@ -319,18 +319,18 @@ return Integer.parseInt(s);
 return def;
 }
 }
-@Override
-public List onTabComplete(CommandSender sender, Command cmd, String alias, String[] args) {
-if (!sender.hasPermission("nosminshop.admin")) return List.of();
-if (args.length == 1) return List.of("give");
-if (args.length == 2) return null;
-if (args.length == 3 && args[0].equalsIgnoreCase("give")) {
-return List.of("heracles_sword", "god_sword", "punisher_pickaxe", "heracles_pickaxe",
-"talisman_ares", "talisman_heracles", "talisman_air", "talisman_life",
-"book_unbreakable", "book_fly_1", "book_fly_2",
-"plast", "desor", "freeze_snowball", "god_aura", "damager", "custom_bundle",
-"loader_1x1", "loader_2x2", "loader_3x3");
-}
-return List.of();
-}
+    @Override
+    public List<String> onTabComplete(CommandSender sender, Command cmd, String alias, String[] args) {
+        if (!sender.hasPermission("nosminshop.admin")) return List.of();
+        if (args.length == 1) return List.of("give");
+        if (args.length == 2) return null;
+        if (args.length == 3 && args[0].equalsIgnoreCase("give")) {
+            return List.of("heracles_sword", "god_sword", "punisher_pickaxe", "heracles_pickaxe",
+                    "talisman_ares", "talisman_heracles", "talisman_air", "talisman_life",
+                    "book_unbreakable", "book_fly_1", "book_fly_2",
+                    "plast", "desor", "freeze_snowball", "god_aura", "damager", "custom_bundle",
+                    "loader_1x1", "loader_2x2", "loader_3x3");
+        }
+        return List.of();
+    }
 }
