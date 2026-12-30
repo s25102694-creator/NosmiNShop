@@ -236,16 +236,14 @@ private void fillGlass(Inventory inv, Material mat) {
 ItemStack glass = makeIcon(mat, " ", List.of());
 for (int i = 0; i < inv.getSize(); i++) inv.setItem(i, glass);
 }
-private ItemStack makeIcon(Material mat, String name, List lore) {
-ItemStack item = new ItemStack(mat);
-ItemMeta meta = item.getItemMeta();
-if (meta != null) {
-meta.setDisplayName(ShopItems.color(name));
-List colored = new ArrayList<>();
-for (String s : lore) colored.add(ShopItems.color(s));
-meta.setLore(colored);
-item.setItemMeta(meta);
-}
+    private ItemStack makeIcon(Material mat, String name, List lore) {
+        ItemStack item = new ItemStack(mat);
+        ItemMeta meta = item.getItemMeta();
+        if (meta != null) {
+            meta.setDisplayName(ShopItems.color(name));
+            List colored = new ArrayList<>();
+            for (String s : lore) colored.add(ShopItems.color(s));
+        }
 return item;
 }
 private int parseInt(String s, int def) {
