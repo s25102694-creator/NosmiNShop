@@ -23,13 +23,13 @@ import java.util.*;
 
 public class NosmiNShop extends JavaPlugin implements CommandExecutor, TabCompleter, Listener {
 
-    private static final String MAIN_TITLE = ShopItems.color("&8» &#FF8C00&lМагазин за Носмики (/nshop)");
-    private static final String CAT_WEAPONS = ShopItems.color("&8» &#FF5555&l⚔ Оружие и Броня");
-    private static final String CAT_TOOLS = ShopItems.color("&8» &#FFD700&l⛏ Инструменты");
-    private static final String CAT_TALISMANS = ShopItems.color("&8» &#55FFFF&l🔮 Талисманы");
-    private static final String CAT_POTIONS = ShopItems.color("&8» &#AA00FF&l🧪 Зелья и Спец-предметы");
-    private static final String CAT_ENCHANTS = ShopItems.color("&8» &#FFAA00&l📖 Чары");
-    private static final String CAT_CONSUMABLES = ShopItems.color("&8» &#55FF55&l🍎 Расходники");
+    private static final String MAIN_TITLE = ShopItems.color("&#FF8C00&lМагазин за Носмики (/nshop)");
+    private static final String CAT_WEAPONS = ShopItems.color("&#FF5555&l⚔ Оружие и Броня");
+    private static final String CAT_TOOLS = ShopItems.color("&#FFD700&l⛏ Инструменты");
+    private static final String CAT_TALISMANS = ShopItems.color("&#55FFFF&l🔮 Талисманы");
+    private static final String CAT_POTIONS = ShopItems.color("&#AA00FF&l🧪 Зелья и Спец-предметы");
+    private static final String CAT_ENCHANTS = ShopItems.color("&#FFAA00&l📖 Чары");
+    private static final String CAT_CONSUMABLES = ShopItems.color("&#55FF55&l🍎 Расходники");
 
     private record ShopProduct(int slot, int price, ItemStack displayItem, ItemStack giveItem) {}
 
@@ -63,8 +63,8 @@ public class NosmiNShop extends JavaPlugin implements CommandExecutor, TabComple
 
         // 2. Инструменты
         catalogs.put(CAT_TOOLS, List.of(
-                prod(12, 250, ShopItems.punisherPickaxe()),
-                prod(14, 600, ShopItems.heraclesPickaxe())
+                prod(12, 15000, ShopItems.punisherPickaxe()),
+                prod(14, 30000, ShopItems.heraclesPickaxe())
         ));
 
         // 3. Талисманы
@@ -75,7 +75,7 @@ public class NosmiNShop extends JavaPlugin implements CommandExecutor, TabComple
                 prod(16, 12000, ShopItems.talismanLife())
         ));
 
-        // 4. Зелья, ПВП-предметы и прогрузчики
+        // 4. Зелья и спец-предметы
         catalogs.put(CAT_POTIONS, List.of(
                 prod(10, 2500, ShopItems.potionStink()),
                 prod(11, 3000, ShopItems.potionGodHelp()),
@@ -83,22 +83,22 @@ public class NosmiNShop extends JavaPlugin implements CommandExecutor, TabComple
                 prod(13, 3000, ShopItems.potionCorruption()),
                 prod(14, 4500, ShopItems.potionKiller()),
                 prod(15, 6000, ShopItems.getItemById("god_aura", 8)),
-                prod(16, 120, ShopItems.getItemById("custom_bundle", 1)),
+                prod(16, 1200, ShopItems.getItemById("custom_bundle", 1)),
 
-                prod(19, 120, ShopItems.getItemById("plast", 8)),
-                prod(20, 150, ShopItems.getItemById("desor", 8)),
-                prod(21, 100, ShopItems.getItemById("freeze_snowball", 16)),
-                prod(22, 350, ShopItems.getItemById("damager", 1)),
-                prod(23, 150, ShopItems.getItemById("loader_1x1", 1)),
-                prod(24, 350, ShopItems.getItemById("loader_2x2", 1)),
-                prod(25, 750, ShopItems.getItemById("loader_3x3", 1))
+                prod(19, 3500, ShopItems.getItemById("plast", 1)),
+                prod(20, 4000, ShopItems.getItemById("desor", 1)),
+                prod(21, 3000, ShopItems.getItemById("freeze_snowball", 2)),
+                prod(22, 12000, ShopItems.getItemById("damager", 1)),
+                prod(23, 15000, ShopItems.getItemById("loader_1x1", 1)),
+                prod(24, 25000, ShopItems.getItemById("loader_2x2", 1)),
+                prod(25, 40000, ShopItems.getItemById("loader_3x3", 1))
         ));
 
         // 5. Чары
         catalogs.put(CAT_ENCHANTS, List.of(
-                prod(11, 200, ShopItems.bookUnbreakable()),
-                prod(13, 180, ShopItems.bookFly(1)),
-                prod(15, 320, ShopItems.bookFly(2))
+                prod(11, 17500, ShopItems.bookUnbreakable()),
+                prod(13, 23500, ShopItems.bookFly(1)),
+                prod(15, 30000, ShopItems.bookFly(2))
         ));
 
         // 6. Расходники
@@ -123,12 +123,8 @@ public class NosmiNShop extends JavaPlugin implements CommandExecutor, TabComple
         if (m != null) {
             List<String> lore = m.hasLore() && m.getLore() != null ? new ArrayList<>(m.getLore()) : new ArrayList<>();
             lore.add("");
-            lore.add(ShopItems.color("&8▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬"));
-            if (base.getAmount() > 1) {
-                lore.add(ShopItems.color("&fКоличество: &#55FFFF" + base.getAmount() + " шт."));
-            }
-            lore.add(ShopItems.color("&fЦена: &#FFD700&l" + price + " носмиков"));
-            lore.add(ShopItems.color("&#55FF55▶ Нажмите ЛКМ для покупки"));
+            lore.add(ShopItems.color(" &8▪ &7Цена: &e" + price + " носмиков"));
+            lore.add(ShopItems.color(" &a▶ Нажмите ЛКМ, чтобы купить!"));
             m.setLore(lore);
             disp.setItemMeta(m);
         }
@@ -213,10 +209,10 @@ public class NosmiNShop extends JavaPlugin implements CommandExecutor, TabComple
         inv.setItem(4, makeIcon(Material.SUNFLOWER, "&#FFD700&lВаш баланс: &f" + bal + " носмиков",
                 List.of("&7Выберите нужную категорию ниже")));
 
-inv.setItem(10, makeIcon(Material.NETHERITE_SWORD, CAT_WEAPONS, List.of("&7Мечи и броня [З5]")));
-inv.setItem(11, makeIcon(Material.NETHERITE_PICKAXE, CAT_TOOLS, List.of("&7Кирки Карателя (3x3) и Геракла (5x5)")));
+        inv.setItem(10, makeIcon(Material.NETHERITE_SWORD, CAT_WEAPONS, List.of("&7Мечи и броня [З5]")));
+        inv.setItem(11, makeIcon(Material.NETHERITE_PICKAXE, CAT_TOOLS, List.of("&7Кирки Карателя (3x3) и Геракла (5x5)")));
 inv.setItem(12, makeIcon(Material.TOTEM_OF_UNDYING, CAT_TALISMANS, List.of("&7Уникальные талисманы во вторую руку")));
-inv.setItem(14, makeIcon(Material.SPLASH_POTION, CAT_POTIONS, List.of("&7Боевые зелья, пласт, дезор, аура, прогрузчики")));
+inv.setItem(14, makeIcon(Material.SPLASH_POTION, CAT_POTIONS, List.of("&7Боевые зелья, пласт, дезор, дамагер, прогрузчики")));
 inv.setItem(15, makeIcon(Material.ENCHANTED_BOOK, CAT_ENCHANTS, List.of("&7Книги: Нерушимость, Лети I и II")));
 inv.setItem(16, makeIcon(Material.GOLDEN_CARROT, CAT_CONSUMABLES, List.of("&7Золотая морковь, яблоки, тотемы, опыт")));
 p.openInventory(inv);
@@ -230,7 +226,7 @@ if (sp.slot() >= 0 && sp.slot() < 36) {
 inv.setItem(sp.slot(), sp.displayItem());
 }
 }
-inv.setItem(31, makeIcon(Material.ARROW, "&c« Назад в меню", List.of("&7Вернуться к выбору категорий")));
+inv.setItem(31, makeIcon(Material.ARROW, "&c◀ Назад в меню", List.of("&7Вернуться к выбору категорий")));
 p.openInventory(inv);
 }
 @EventHandler
@@ -263,13 +259,13 @@ return;
 for (ShopProduct sp : catalogs.getOrDefault(title, List.of())) {
 if (sp.slot() == slot) {
 if (!takeNosmiki(p, sp.price())) {
-p.sendMessage(ShopItems.color("&c✖ Недостаточно носмиков! Нужно: &#FFD700" + sp.price() + " &c(у вас: &f" + getNosmiki(p) + "&c)."));
+p.sendMessage(ShopItems.color("&c[Магазин] Недостаточно носмиков! Нужно: &e" + sp.price() + " &c(у вас: &f" + getNosmiki(p) + "&c)."));
 p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 1f, 1f);
 return;
 }
 ItemStack bought = sp.giveItem().clone();
 p.getInventory().addItem(bought).values().forEach(rem -> p.getWorld().dropItemNaturally(p.getLocation(), rem));
-p.sendMessage(ShopItems.color("&#55FF55✔ Вы успешно приобрели товар за &#FFD700" + sp.price() + " носмиков&a!"));
+p.sendMessage(ShopItems.color("&a[Магазин] Вы успешно купили товар за &e" + sp.price() + " носмиков&a!"));
 p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1f, 1.3f);
 openCategory(p, title);
 return;
@@ -308,7 +304,9 @@ ItemMeta meta = item.getItemMeta();
 if (meta != null) {
 meta.setDisplayName(ShopItems.color(name));
 List colored = new ArrayList<>();
-for (String s : lore) colored.add(ShopItems.color(s));
+for (String s : lore) {
+colored.add(ShopItems.color(s));
+}
 meta.setLore(colored);
 item.setItemMeta(meta);
 }
