@@ -1,139 +1,266 @@
 package ru.nosmiworld.nosminshop;
 
-import org.bukkit.*;
-import org.bukkit.block.Block;
-import org.bukkit.block.BlockFace;
-import org.bukkit.enchantments.Enchantment;
-import org.bukkit.entity.*;
+import org.bukkit.Bukkit;
+import org.bukkit.Material;
+import org.bukkit.Sound;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandExecutor;
+import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabCompleter;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
-import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
-import org.bukkit.event.block.Action;
-import org.bukkit.event.block.BlockBreakEvent;
-import org.bukkit.event.block.BlockPlaceEvent;
-import org.bukkit.event.entity.EntityDamageByEntityEvent;
-import org.bukkit.event.entity.ProjectileHitEvent;
-import org.bukkit.event.entity.ProjectileLaunchEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
-import org.bukkit.event.inventory.InventoryCloseEvent;
-import org.bukkit.event.inventory.InventoryType;
-import org.bukkit.event.inventory.PrepareAnvilEvent;
-import org.bukkit.event.player.PlayerInteractEvent;
-import org.bukkit.event.player.PlayerItemDamageEvent;
-import org.bukkit.inventory.AnvilInventory;
-import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.java.JavaPlugin;
-import org.bukkit.potion.PotionEffect;
-import org.bukkit.potion.PotionEffectType;
-import org.bukkit.scheduler.BukkitRunnable;
-import org.bukkit.util.Vector;
 
+import java.io.File;
+import java.lang.reflect.Method;
 import java.util.*;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ThreadLocalRandom;
 
-public class MechanicsListener implements Listener {
+public class NosmiNShop extends JavaPlugin implements CommandExecutor, TabCompleter, Listener {
 
-    private final JavaPlugin plugin;
-    private final Set<Location> activeBulldozer = ConcurrentHashMap.newKeySet();
-    private final Map<UUID, Long> cooldowns = new ConcurrentHashMap<>();
-    private final Map<UUID, ItemStack> damagerSwords = new ConcurrentHashMap<>();
-    private final Map<Location, Integer> chunkLoaders = new ConcurrentHashMap<>();
-    private final Map<Location, TextDisplay> loaderHolos = new ConcurrentHashMap<>();
-    private static final String DAMAGER_TITLE = "§8» §c§lМеню Дамагера";
+    private static final String MAIN_TITLE = ShopItems.color("&8» &#FF6A00&lМагазин Носмиков");
+    private static final String CAT_PICKAXES = ShopItems.color("&8» &#FFD700&lУникальные кирки");
+    private static final String CAT_PVP = ShopItems.color("&8» &#FF3366&lПредметы для ПВП");
+    private static final String CAT_LOADERS = ShopItems.color("&8» &#55FF55&lПрогрузчики чанков");
+    private static final String CAT_BOOKS = ShopItems.color("&8» &#55FFFF&lУникальные книги");
 
-    public MechanicsListener(JavaPlugin plugin) {
-        this.plugin = plugin;
-        startDamagerTask();
+    private final Map<String, Integer> prices = new LinkedHashMap<>();
+    private final Map<String, Integer> giveAmounts = new LinkedHashMap<>();
+
+    @Override
+    public void onEnable() {
+        ShopItems.init(this);
+        setupPricesAndAmounts();
+        if (getCommand("nshop") != null) {
+            getCommand("nshop").setExecutor(this);
+            getCommand("nshop").setTabCompleter(this);
+        }
+        Bukkit.getPluginManager().registerEvents(this, this);
+        Bukkit.getPluginManager().registerEvents(new MechanicsListener(this), this);
     }
 
-    // --- 1. КИРКИ КАРАТЕЛЯ (3x3) И ГЕРАКЛА (5x5) С ЗАЩИТОЙ ПРИВАТОВ WORLDGUARD ---
-    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
-    public void onMine(BlockBreakEvent e) {
-        Block center = e.getBlock();
-        if (activeBulldozer.contains(center.getLocation())) return;
+    private void setupPricesAndAmounts() {
+        prices.put("punisher_pickaxe", 250);
+        prices.put("heracles_pickaxe", 600);
 
-        Player p = e.getPlayer();
-        ItemStack tool = p.getInventory().getItemInMainHand();
-        if (!tool.hasItemMeta()) return;
+        prices.put("plast", 120);
+        giveAmounts.put("plast", 8);
 
-        String pickType = tool.getItemMeta().getPersistentDataContainer().get(ShopItems.PICK_KEY, PersistentDataType.STRING);
-        if (pickType == null) return;
+        prices.put("desor", 150);
+        giveAmounts.put("desor", 8);
 
-        // Магнит + Автоплавка для центрального блока
-        e.setDropItems(false);
-        giveSmeltedAndMagnet(p, center, tool);
+        prices.put("freeze_snowball", 100);
+        giveAmounts.put("freeze_snowball", 16);
 
-        int radius = pickType.equals("heracles") ? 2 : 1; // 1 -> 3x3, 2 -> 5x5
-        BlockFace face = getTargetFace(p);
+        prices.put("god_aura", 6000);
+        giveAmounts.put("god_aura", 8);
 
-        for (int a = -radius; a <= radius; a++) {
-            for (int b = -radius; b <= radius; b++) {
-                if (a == 0 && b == 0) continue;
-                Block rel = getRelativeByFace(center, face, a, b);
-                Material t = rel.getType();
-                if (t == Material.AIR || t == Material.CAVE_AIR || t == Material.VOID_AIR
-                        || t == Material.BEDROCK || t == Material.BARRIER
-                        || t == Material.WATER || t == Material.LAVA
-                        || t == Material.END_PORTAL || t == Material.END_PORTAL_FRAME || t == Material.NETHER_PORTAL) {
-                    continue;
-                }
+        prices.put("damager", 350);
+        prices.put("custom_bundle", 120);
 
-                Location relLoc = rel.getLocation();
-                activeBulldozer.add(relLoc);
-                try {
-                    // Вызываем BlockBreakEvent, чтобы WorldGuard заблокировал ломание в чужом РГ
-                    BlockBreakEvent subEvent = new BlockBreakEvent(rel, p);
-                    subEvent.setDropItems(false);
-                    Bukkit.getPluginManager().callEvent(subEvent);
-                    if (subEvent.isCancelled()) {
-                        continue;
+        prices.put("loader_1x1", 150);
+        prices.put("loader_2x2", 350);
+        prices.put("loader_3x3", 750);
+
+        prices.put("book_unbreakable", 200);
+        prices.put("book_fly_1", 180);
+        prices.put("book_fly_2", 320);
+    }
+
+    public int getNosmiki(Player p) {
+        if (Bukkit.getPluginManager().isPluginEnabled("PlaceholderAPI")) {
+            try {
+                Class<?> papi = Class.forName("me.clip.placeholderapi.PlaceholderAPI");
+                Method setPlaceholders = papi.getMethod("setPlaceholders", Player.class, String.class);
+                String[] placeholders = {"%nosmiki_balance%", "%nosmidonate_nosmiki%", "%nosmi_nosmiki%"};
+                for (String ph : placeholders) {
+                    String res = (String) setPlaceholders.invoke(null, p, ph);
+                    if (res != null && !res.equals(ph)) {
+                        String digits = res.replaceAll("[^0-9]", "");
+                        if (!digits.isEmpty()) {
+                            return Integer.parseInt(digits);
+                        }
                     }
-
-                    giveSmeltedAndMagnet(p, rel, tool);
-                    rel.setType(Material.AIR);
-                } finally {
-                    activeBulldozer.remove(relLoc);
                 }
+            } catch (Throwable ignored) {
             }
         }
+
+        File f = new File(getDataFolder().getParentFile(), "NosmiDonate/data.yml");
+        if (!f.exists()) return 0;
+        YamlConfiguration cfg = YamlConfiguration.loadConfiguration(f);
+        if (cfg.contains("players." + p.getUniqueId() + ".nosmiki")) {
+            return cfg.getInt("players." + p.getUniqueId() + ".nosmiki", 0);
+        }
+        return cfg.getInt("players." + p.getName() + ".nosmiki", 0);
     }
 
-    private void giveSmeltedAndMagnet(Player p, Block block, ItemStack tool) {
-        Collection<ItemStack> drops = block.getDrops(tool, p);
-        for (ItemStack drop : drops) {
-            Material smelted = switch (drop.getType()) {
-                case RAW_IRON, IRON_ORE, DEEPSLATE_IRON_ORE -> Material.IRON_INGOT;
-                case RAW_GOLD, GOLD_ORE, DEEPSLATE_GOLD_ORE -> Material.GOLD_INGOT;
-                case RAW_COPPER, COPPER_ORE, DEEPSLATE_COPPER_ORE -> Material.COPPER_INGOT;
-                case ANCIENT_DEBRIS -> Material.NETHERITE_SCRAP;
-                default -> drop.getType();
-            };
-            ItemStack result = new ItemStack(smelted, drop.getAmount());
-            Map<Integer, ItemStack> left = p.getInventory().addItem(result);
-            for (ItemStack rem : left.values()) {
-                block.getWorld().dropItemNaturally(block.getLocation(), rem);
+    public boolean takeNosmiki(Player p, int amount) {
+        int current = getNosmiki(p);
+        if (current < amount) return false;
+        Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "nosmiki забрать " + p.getName() + " " + amount);
+        return true;
+    }
+
+    @Override
+    public boolean onCommand(CommandSender sender, Command cmd, String label, String[] args) {
+        if (args.length > 0 && args[0].equalsIgnoreCase("give")) {
+            if (!sender.hasPermission("nosminshop.admin")) {
+                sender.sendMessage(ShopItems.color("&cУ вас нет прав!"));
+                return true;
             }
+            if (args.length < 3) {
+                sender.sendMessage(ShopItems.color("&cИспользование: /nshop give <игрок> <предмет> [кол-во]"));
+                return true;
+            }
+            Player target = Bukkit.getPlayer(args[1]);
+            if (target == null) {
+                sender.sendMessage(ShopItems.color("&cИгрок не найден!"));
+                return true;
+            }
+            int amount = args.length >= 4 ? parseInt(args[3], giveAmounts.getOrDefault(args[2], 1)) : giveAmounts.getOrDefault(args[2], 1);
+            ItemStack item = ShopItems.getItemById(args[2], amount);
+            if (item == null) {
+                sender.sendMessage(ShopItems.color("&cНеизвестный предмет!"));
+                return true;
+            }
+            target.getInventory().addItem(item);
+            sender.sendMessage(ShopItems.color("&#55FF55✔ Выдано игроку &f" + target.getName() + "&a: " + item.getItemMeta().getDisplayName() + " &7x" + amount));
+            return true;
         }
+
+        if (!(sender instanceof Player p)) {
+            sender.sendMessage("Команда только для игроков.");
+            return true;
+        }
+        openMainMenu(p);
+        return true;
     }
 
-    private BlockFace getTargetFace(Player p) {
-        float pitch = p.getLocation().getPitch();
-        if (pitch < -45.0f) return BlockFace.UP;   // Смотрит вверх -> копает потолок (горизонтально)
-        if (pitch > 45.0f) return BlockFace.DOWN;  // Смотрит вниз -> копает пол (горизонтально)
-        return p.getFacing();                      // Смотрит прямо -> копает стену (вертикально)
+    private void openMainMenu(Player p) {
+        Inventory inv = Bukkit.createInventory(null, 27, MAIN_TITLE);
+        fillGlass(inv, Material.BLACK_STAINED_GLASS_PANE);
+
+        inv.setItem(10, makeIcon(Material.NETHERITE_PICKAXE, "&#FFD700&l⛏ Уникальные кирки",
+                List.of("&7Кирки Карателя (3x3) и Геракла (5x5)", "&7с магнитом, автоплавкой и пингером.", "", "&#55FF55▶ Нажмите, чтобы открыть")));
+        inv.setItem(12, makeIcon(Material.TOTEM_OF_UNDYING, "&#FF3366&l⚔ Предметы для ПВП",
+                List.of("&7Пласт (8 шт), Дезор (8 шт), Снежки (16 шт),", "&7Божья аура (8 шт), Дамагер и Мешок.", "", "&#55FF55▶ Нажмите, чтобы открыть")));
+        inv.setItem(14, makeIcon(Material.BEACON, "&#55FF55&l⚡ Прогрузчики чанков",
+                List.of("&7Держат фермы активными 24/7", "&7в радиусе 1x1, 2x2 и 3x3 чанка.", "", "&#55FF55▶ Нажмите, чтобы открыть")));
+        inv.setItem(16, makeIcon(Material.ENCHANTED_BOOK, "&#55FFFF&l📖 Уникальные книги",
+                List.of("&7Зачарования Нерушимость, Лети I", "&7и Лети II для наковальни.", "", "&#55FF55▶ Нажмите, чтобы открыть")));
+
+        inv.setItem(22, makeIcon(Material.SUNFLOWER, "&#FFAA00&lВаш баланс: &f" + getNosmiki(p) + " носмиков",
+                List.of("&7Пополнить баланс можно на сайте сервера.")));
+
+        p.openInventory(inv);
     }
 
-    private Block getRelativeByFace(Block center, BlockFace face, int a, int b) {
-        if (face == BlockFace.UP || face == BlockFace.DOWN) {
-            return center.getRelative(a, 0, b);
-        } else if (face == BlockFace.NORTH || face == BlockFace.SOUTH) {
-            return center.getRelative(a, b, 0);
-        } else {
-            return center.getRelative(0, b, a);
+    private void openCategory(Player p, String title, List<String> itemIds) {
+        Inventory inv = Bukkit.createInventory(null, 27, title);
+        fillGlass(inv, Material.GRAY_STAINED_GLASS_PANE);
+
+        int[] slots = {10, 11, 12, 13, 14, 15, 16};
+        for (int i = 0; i < itemIds.size() && i < slots.length; i++) {
+            String id = itemIds.get(i);
+            int amt = giveAmounts.getOrDefault(id, 1);
+            ItemStack item = ShopItems.getItemById(id, amt);
+            if (item == null) continue;
+            ItemMeta meta = item.getItemMeta();
+            List<String> lore = meta.hasLore() && meta.getLore() != null ? new ArrayList<>(meta.getLore()) : new ArrayList<>();
+            int price = prices.getOrDefault(id, 100);
+            lore.add("");
+            lore.add(ShopItems.color("&8▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬"));
+            lore.add(ShopItems.color("&fКоличество: &#55FFFF" + amt + " шт."));
+            lore.add(ShopItems.color("&fЦена: &#FFD700&l" + price + " носмиков"));
+            lore.add(ShopItems.color("&#55FF55▶ Нажмите ЛКМ для покупки"));
+            meta.setLore(lore);
+            meta.getPersistentDataContainer().set(ShopItems.SHOP_ID_KEY, PersistentDataType.STRING, id);
+            item.setItemMeta(meta);
+            inv.setItem(slots[i], item);
         }
+
+        inv.setItem(22, makeIcon(Material.ARROW, "&c« Назад в меню", List.of("&7Вернуться к выбору категорий")));
+        p.openInventory(inv);
     }
+
+    @EventHandler
+    public void onGuiClick(InventoryClickEvent e) {
+        String title = e.getView().getTitle();
+        if (!title.equals(MAIN_TITLE) && !title.equals(CAT_PICKAXES) && !title.equals(CAT_PVP)
+                && !title.equals(CAT_LOADERS) && !title.equals(CAT_BOOKS)) return;
+
+        e.setCancelled(true);
+        if (!(e.getWhoClicked() instanceof Player p)) return;
+        ItemStack clicked = e.getCurrentItem();
+        if (clicked == null || clicked.getType() == Material.AIR || !clicked.hasItemMeta()) return;
+
+        if (title.equals(MAIN_TITLE)) {
+            switch (e.getRawSlot()) {
+                case 10 -> openCategory(p, CAT_PICKAXES, List.of("punisher_pickaxe", "heracles_pickaxe"));
+                case 12 -> openCategory(p, CAT_PVP, List.of("plast", "desor", "freeze_snowball", "god_aura", "damager", "custom_bundle"));
+                case 14 -> openCategory(p, CAT_LOADERS, List.of("loader_1x1", "loader_2x2", "loader_3x3"));
+                case 16 -> openCategory(p, CAT_BOOKS, List.of("book_unbreakable", "book_fly_1", "book_fly_2"));
+            }
+            p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 0.8f, 1.2f);
+            return;
+        }
+
+if (e.getRawSlot() == 22 && clicked.getType() == Material.ARROW) {
+openMainMenu(p);
+p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 0.8f, 1f);
+return;
+}
+String shopId = clicked.getItemMeta().getPersistentDataContainer().get(ShopItems.SHOP_ID_KEY, PersistentDataType.STRING);
+if (shopId == null) return;
+int price = prices.getOrDefault(shopId, 100);
+int amt = giveAmounts.getOrDefault(shopId, 1);
+if (!takeNosmiki(p, price)) {
+p.sendMessage(ShopItems.color("&c✖ Недостаточно носмиков! Нужно: &#FFD700" + price + " &c(у вас: &f" + getNosmiki(p) + "&c)."));
+p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 1f, 1f);
+return;
+}
+ItemStack bought = ShopItems.getItemById(shopId, amt);
+p.getInventory().addItem(bought).values().forEach(rem -> p.getWorld().dropItemNaturally(p.getLocation(), rem));
+p.sendMessage(ShopItems.color("&#55FF55✔ Вы успешно приобрели " + bought.getItemMeta().getDisplayName() + " &7(" + amt + " шт.) &aза &#FFD700" + price + " носмиков&a!"));
+p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1f, 1.3f);
+p.closeInventory();
+}
+private void fillGlass(Inventory inv, Material mat) {
+ItemStack glass = makeIcon(mat, " ", List.of());
+for (int i = 0; i < inv.getSize(); i++) inv.setItem(i, glass);
+}
+private ItemStack makeIcon(Material mat, String name, List lore) {
+ItemStack item = new ItemStack(mat);
+ItemMeta meta = item.getItemMeta();
+if (meta != null) {
+meta.setDisplayName(ShopItems.color(name));
+List colored = new ArrayList<>();
+for (String s : lore) colored.add(ShopItems.color(s));
+meta.setLore(colored);
+item.setItemMeta(meta);
+}
+return item;
+}
+private int parseInt(String s, int def) {
+try {
+return Integer.parseInt(s);
+} catch (NumberFormatException e) {
+return def;
+}
+}
+@Override
+public List onTabComplete(CommandSender sender, Command cmd, String alias, String[] args) {
+if (!sender.hasPermission("nosminshop.admin")) return List.of();
+if (args.length == 1) return List.of("give");
+if (args.length == 2) return null;
+if (args.length == 3) return new ArrayList<>(prices.keySet());
+return List.of();
+}
+}
